@@ -13,7 +13,11 @@ This plan implements a browser-based Flappy Bird-style game using HTML5 Canvas a
     - _Requirements: 1.1_
 
   - [ ] 1.2 Create config.js with all tunable game constants
-    - Create config.js exporting a single CONFIG object containing all numeric parameters grouped by category: Canvas, Physics, Obstacles, Collision/Invincibility, Timing, Screen Shake, Particles, Score Popup, Audio
+    - Create config.js exporting a single CONFIG object containing all numeric parameters grouped by category: Canvas, Physics, Ghosty, Obstacles, Collision/Invincibility, Timing, Screen Shake, Particles, Score Popup, Audio, Object Pools
+    - Physics values: GRAVITY=800, JUMP_VELOCITY=-300, TERMINAL_VELOCITY=500, MOMENTUM_FACTOR=0.8
+    - Ghosty values: SPRITE_WIDTH=32, SPRITE_HEIGHT=32, HITBOX_RADIUS=12
+    - Obstacle values: BASE_SPEED=120, MAX_SPEED=250, GAP_SIZE=140, PIPE_WIDTH=50, SPAWN_INTERVAL=350
+    - Reference: game-config.json in spec folder for complete parameter list
     - All components will import from this file; no magic numbers in game logic
     - _Requirements: N/A (architecture)_
 
@@ -67,11 +71,11 @@ This plan implements a browser-based Flappy Bird-style game using HTML5 Canvas a
 
 - [ ] 3. Implement physics with momentum conservation and interpolation
   - [ ] 3.1 Implement PhysicsEngine with gravity, momentum-conserving jump, and render interpolation
-    - Implement `applyGravity(ghosty, dt)`: store prevY = ghosty.y, velocity += GRAVITY × dt capped at TERMINAL_VELOCITY, update y position
-    - Implement `applyJump(ghosty)`: if velocity < 0, set velocity to JUMP_VELOCITY × 0.8; else set velocity to JUMP_VELOCITY
+    - Implement `applyGravity(ghosty, dt)`: store prevY = ghosty.y, velocity += CONFIG.GRAVITY(800) × dt capped at CONFIG.TERMINAL_VELOCITY(500), update y position
+    - Implement `applyJump(ghosty)`: if velocity < 0, set velocity to CONFIG.JUMP_VELOCITY(-300) × CONFIG.MOMENTUM_FACTOR(0.8); else set velocity to CONFIG.JUMP_VELOCITY(-300)
     - Implement `reset(ghosty)`: return to starting position (x=96, y centered in playable area) with zero velocity, prevY = y
     - Implement `lerp(prevY, currentY, alpha)`: return prevY + (currentY - prevY) × alpha for sub-frame smoothing
-    - Constants: GRAVITY=980, JUMP_VELOCITY=-320, TERMINAL_VELOCITY=500, MOMENTUM_FACTOR=0.8
+    - Constants from CONFIG: GRAVITY=800, JUMP_VELOCITY=-300, TERMINAL_VELOCITY=500, MOMENTUM_FACTOR=0.8
     - _Requirements: 2.1, 2.2, 2.3, 2.6, 2.7_
 
   - [ ]* 3.2 Write property tests for physics (Properties 1, 2, 13, 16)
@@ -96,18 +100,18 @@ This plan implements a browser-based Flappy Bird-style game using HTML5 Canvas a
 
 - [ ] 6. Implement obstacle generation with progressive difficulty
   - [ ] 6.1 Implement ObstacleGenerator with pipe spawning, cloud placement, and speed scaling
-    - Implement pipe spawning at intervals of 200-300px off the right edge
-    - Implement random gap positioning (120-160px gap, fully within playable area)
+    - Implement pipe spawning at fixed interval of 350px off the right edge
+    - Implement random gap positioning (140px gap, fully within playable area)
     - Implement cloud obstacle placement in ~30% of pipe gaps; assign each cloud a random speed (60%-140% of currentSpeed) and alpha (0.4-0.7)
     - Implement pipe scrolling at currentSpeed using delta time
     - Implement cloud scrolling using each cloud's individual speed
     - Implement off-screen pipe/cloud removal (x + width < 0)
     - Implement progressive difficulty: `onPipePassed()` increments counter; every 5 pipes, increase currentSpeed by 5% of BASE_SPEED, capped at MAX_SPEED (250 px/s)
-    - Constants: BASE_SPEED=150, MAX_SPEED=250, SPEED_INCREMENT=0.05, PIPES_PER_INCREMENT=5, GAP_SIZE=140, PIPE_WIDTH=50
+    - Constants from CONFIG: BASE_SPEED=120, MAX_SPEED=250, SPEED_INCREMENT=0.05, PIPES_PER_INCREMENT=5, GAP_SIZE=140, PIPE_WIDTH=50, SPAWN_INTERVAL=350
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 7.4, 7.5_
 
   - [ ]* 6.2 Write property tests for obstacles (Properties 3, 4, 5, 6, 7, 14, 15, 17)
-    - **Property 3: Pipe pair spacing invariant** — Consecutive pipe pairs are 200-300px apart horizontally
+    - **Property 3: Pipe pair spacing invariant** — Consecutive pipe pairs are exactly 350px apart horizontally
     - **Property 4: Pipe scrolling is linear** — New x equals x − (currentSpeed × dt)
     - **Property 5: Generated gaps within playable bounds** — Gap height 120-160px, gapY ≥ 0, gapY + gapHeight ≤ PLAYABLE_HEIGHT
     - **Property 6: Off-screen pipes removed** — Pipes with x + width < 0 are removed after update

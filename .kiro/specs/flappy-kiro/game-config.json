@@ -1,0 +1,61 @@
+{
+  "physics": {
+    "gravity": 800,
+    "jumpVelocity": -300,
+    "terminalVelocity": 500,
+    "momentumFactor": 0.8,
+    "units": "pixels per second (velocity), pixels per second squared (gravity)"
+  },
+  "ghosty": {
+    "spriteWidth": 32,
+    "spriteHeight": 32,
+    "hitboxRadius": 12,
+    "startPositionX": "20% of canvas width (96px)",
+    "startPositionY": "centered in playable area"
+  },
+  "obstacles": {
+    "baseSpeed": 120,
+    "maxSpeed": 250,
+    "speedIncrementPercent": 5,
+    "pipesPerIncrement": 5,
+    "gapSize": 140,
+    "pipeWidth": 50,
+    "wallSpacing": 350,
+    "cloudChance": 0.3,
+    "cloudSpeedMin": 0.6,
+    "cloudSpeedMax": 1.4,
+    "cloudAlphaMin": 0.4,
+    "cloudAlphaMax": 0.7
+  },
+  "canvas": {
+    "width": 480,
+    "height": 640,
+    "groundHeight": 50,
+    "playableHeight": 590
+  },
+  "timing": {
+    "deltaTimeCap": 50,
+    "gameOverCooldown": 500,
+    "tumbleDuration": 500,
+    "invincibilityDuration": 1000,
+    "invincibilityFlashInterval": 100
+  },
+  "screenShake": {
+    "framesMin": 5,
+    "framesMax": 10,
+    "offsetMax": 3
+  },
+  "particles": {
+    "lifetime": 300,
+    "maxCount": 50
+  },
+  "scorePopup": {
+    "lifetime": 500,
+    "velocityY": -60
+  },
+  "pools": {
+    "pipePoolSize": 10,
+    "cloudPoolSize": 5,
+    "particlePoolSize": 50
+  }
+}

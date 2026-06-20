@@ -44,9 +44,9 @@ Flappy Kiro is a retro-style endless side-scrolling browser game inspired by Fla
 
 #### Acceptance Criteria
 
-1. WHEN the player presses the spacebar key, THE Game_Engine SHALL replace Ghosty's current vertical velocity with a fixed upward impulse value
-2. WHEN the player clicks or taps the Game_Canvas, THE Game_Engine SHALL replace Ghosty's current vertical velocity with a fixed upward impulse value
-3. WHILE the game is running, THE Game_Engine SHALL apply a constant downward gravitational acceleration to Ghosty each frame, increasing downward velocity up to a maximum terminal velocity
+1. WHEN the player presses the spacebar key, THE Game_Engine SHALL replace Ghosty's current vertical velocity with an upward impulse of -300 pixels per second
+2. WHEN the player clicks or taps the Game_Canvas, THE Game_Engine SHALL replace Ghosty's current vertical velocity with an upward impulse of -300 pixels per second
+3. WHILE the game is running, THE Game_Engine SHALL apply a constant downward gravitational acceleration of 800 pixels per second squared to Ghosty each frame, increasing downward velocity up to a maximum terminal velocity of 500 pixels per second
 4. WHEN Ghosty receives an upward velocity impulse, THE Audio_Manager SHALL play the jump.wav sound effect
 5. WHILE the game is in the pre-start state, WHEN the player presses spacebar, clicks, or taps the Game_Canvas, THE Game_Engine SHALL transition to the running state and begin scrolling obstacles
 6. WHILE Ghosty's current vertical velocity is negative (upward), WHEN the player triggers a jump input, THE Game_Engine SHALL apply the upward impulse at 80% of the normal impulse value to conserve momentum
@@ -58,8 +58,8 @@ Flappy Kiro is a retro-style endless side-scrolling browser game inspired by Fla
 
 #### Acceptance Criteria
 
-1. WHILE the game is running, THE Game_Engine SHALL generate Pipe_Pairs at horizontal intervals between 200 and 300 pixels off the right edge of the Game_Canvas
-2. WHILE the game is running, THE Game_Engine SHALL scroll all Pipe_Pairs from right to left at a base speed of 120 to 180 pixels per second
+1. WHILE the game is running, THE Game_Engine SHALL generate Pipe_Pairs at a fixed horizontal interval of 350 pixels off the right edge of the Game_Canvas
+2. WHILE the game is running, THE Game_Engine SHALL scroll all Pipe_Pairs from right to left at a base speed of 120 pixels per second
 3. THE Game_Engine SHALL generate each Pipe_Pair with a vertical gap of 120 to 160 pixels, positioned randomly such that the gap remains fully within the playable area between the top of the Game_Canvas and the top of the Ground_Bar
 4. THE Game_Engine SHALL render each Pipe as a green-colored rectangle extending from the canvas edge to the gap boundary
 5. WHEN a Pipe_Pair scrolls completely off the left edge of the Game_Canvas, THE Game_Engine SHALL remove that Pipe_Pair from memory
@@ -73,7 +73,7 @@ Flappy Kiro is a retro-style endless side-scrolling browser game inspired by Fla
 
 #### Acceptance Criteria
 
-1. WHILE the game is running, THE Collision_Detector SHALL represent Ghosty as a circle with center at the sprite's center point and radius equal to half the smaller of the sprite's width or height, and SHALL check for overlap between this circle and the rectangular bounding boxes of all visible Pipes each frame
+1. WHILE the game is running, THE Collision_Detector SHALL represent Ghosty as a circle with center at the sprite's center point and a fixed radius of 12 pixels, and SHALL check for overlap between this circle and the rectangular bounding boxes of all visible Pipes each frame
 2. WHILE the game is running, THE Collision_Detector SHALL check for overlap between Ghosty's circular hitbox and the rectangular bounding boxes of all visible Cloud_Obstacles each frame
 3. WHILE the game is running, THE Collision_Detector SHALL detect a ground collision when the bottom of Ghosty's circular hitbox (center.y + radius) reaches or exceeds the top edge of the Ground_Bar
 4. WHILE the game is running, THE Collision_Detector SHALL detect a ceiling violation when the top of Ghosty's circular hitbox (center.y - radius) is less than or equal to zero
@@ -115,7 +115,7 @@ Flappy Kiro is a retro-style endless side-scrolling browser game inspired by Fla
 
 1. THE Game_Engine SHALL render the background as a solid light blue color filling the entire Game_Canvas behind all other elements
 2. THE Game_Engine SHALL render the Ground_Bar as a solid dark blue/grey horizontal bar spanning the full width of the Game_Canvas at the bottom, with a fixed height between 40 and 60 pixels
-3. THE Game_Engine SHALL render Ghosty using the ghosty.png sprite asset at its native image dimensions
+3. THE Game_Engine SHALL render Ghosty using the ghosty.png sprite asset at a fixed size of 32x32 pixels
 4. THE Game_Engine SHALL render all Pipes as green-colored filled rectangles with a consistent width between 40 and 60 pixels
 5. THE Game_Engine SHALL render Cloud_Obstacles as semi-transparent white-colored filled rectangles with an alpha opacity between 0.4 and 0.7, positioned within the gap of their associated Pipe_Pair
 6. THE Game_Engine SHALL render elements in the following back-to-front order: background, Pipes, Cloud_Obstacles, Ground_Bar, Ghosty, Score_Display

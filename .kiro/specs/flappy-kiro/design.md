@@ -80,20 +80,25 @@ export const CONFIG = {
   GROUND_HEIGHT: 50,
 
   // Physics
-  GRAVITY: 980,
-  JUMP_VELOCITY: -320,
+  GRAVITY: 800,
+  JUMP_VELOCITY: -300,
   TERMINAL_VELOCITY: 500,
   MOMENTUM_FACTOR: 0.8,
 
+  // Ghosty
+  SPRITE_WIDTH: 32,
+  SPRITE_HEIGHT: 32,
+  HITBOX_RADIUS: 12,
+
   // Obstacles
-  BASE_SPEED: 150,
+  BASE_SPEED: 120,
   MAX_SPEED: 250,
   SPEED_INCREMENT: 0.05,
   PIPES_PER_INCREMENT: 5,
   GAP_SIZE: 140,
   PIPE_WIDTH: 50,
-  SPAWN_INTERVAL_MIN: 200,
-  SPAWN_INTERVAL_MAX: 300,
+  SPAWN_INTERVAL_MIN: 350,
+  SPAWN_INTERVAL_MAX: 350,
   CLOUD_CHANCE: 0.3,
   CLOUD_SPEED_MIN: 0.6,
   CLOUD_SPEED_MAX: 1.4,
@@ -176,8 +181,8 @@ const PhysicsEngine = {
   // All numeric values read from CONFIG.GRAVITY, CONFIG.JUMP_VELOCITY,
   // CONFIG.TERMINAL_VELOCITY, CONFIG.MOMENTUM_FACTOR
 
-  applyGravity(ghosty, dt),  // Store prevY, velocity += CONFIG.GRAVITY * dt capped at CONFIG.TERMINAL_VELOCITY
-  applyJump(ghosty),         // If velocity < 0: set to CONFIG.JUMP_VELOCITY * CONFIG.MOMENTUM_FACTOR; else: set to CONFIG.JUMP_VELOCITY
+  applyGravity(ghosty, dt),  // Store prevY, velocity += CONFIG.GRAVITY(800) * dt capped at CONFIG.TERMINAL_VELOCITY(500)
+  applyJump(ghosty),         // If velocity < 0: set to CONFIG.JUMP_VELOCITY(-300) * CONFIG.MOMENTUM_FACTOR(0.8); else: set to CONFIG.JUMP_VELOCITY(-300)
   reset(ghosty),             // Return ghosty to starting position with zero velocity
   lerp(prevY, currentY, alpha),  // Linear interpolation for render smoothing
 };
@@ -353,12 +358,13 @@ const ObjectPool = {
   x: number,          // Horizontal position (fixed at 20% of canvas width = 96px)
   y: number,          // Vertical position (center of sprite)
   prevY: number,      // Previous frame Y position (for render interpolation)
-  width: number,      // Sprite width (from ghosty.png natural dimensions)
-  height: number,     // Sprite height (from ghosty.png natural dimensions)
-  radius: number,     // Collision circle radius = min(width, height) / 2
+  width: 32,          // Sprite width (32px fixed)
+  height: 32,         // Sprite height (32px fixed)
+  radius: 12,         // Collision circle radius (12px, smaller than sprite for forgiveness)
   velocity: number,   // Current vertical velocity in pixels/sec (negative = up)
   rotation: number,   // Current rotation angle in radians (used during tumble)
   invincibleUntil: number | null,  // Timestamp until which collisions are ignored
+  animFrame: string,  // Current animation state: 'idle' | 'flap' | 'death'
 }
 ```
 
@@ -475,7 +481,7 @@ Derived from `CONFIG` at initialization:
 
 ### Property 3: Pipe pair spacing invariant
 
-*For any* sequence of generated Pipe_Pairs, the horizontal distance between consecutive Pipe_Pairs SHALL be between 200 and 300 pixels (inclusive).
+*For any* sequence of generated Pipe_Pairs, the horizontal distance between consecutive Pipe_Pairs SHALL be exactly 350 pixels.
 
 **Validates: Requirements 3.1**
 
