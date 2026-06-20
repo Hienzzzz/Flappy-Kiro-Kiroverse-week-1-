@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Flappy Kiro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 50% 20%, #1a1040 0%, #0a0a1a 60%, #050510 100%);
+      font-family: 'Inter', -apple-system, sans-serif;
+      overflow: hidden;
+      color: #fff;
+    }
+
+    /* Animated background stars */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-image:
+        radial-gradient(1px 1px at 20% 30%, rgba(255,255,255,0.4) 0%, transparent 100%),
+        radial-gradient(1px 1px at 40% 70%, rgba(255,255,255,0.3) 0%, transparent 100%),
+        radial-gradient(1px 1px at 60% 20%, rgba(255,255,255,0.5) 0%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 80% 50%, rgba(255,255,255,0.4) 0%, transparent 100%),
+        radial-gradient(1px 1px at 10% 80%, rgba(255,255,255,0.3) 0%, transparent 100%),
+        radial-gradient(1px 1px at 70% 90%, rgba(255,255,255,0.2) 0%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 30% 50%, rgba(255,255,255,0.3) 0%, transparent 100%),
+        radial-gradient(1px 1px at 90% 10%, rgba(255,255,255,0.4) 0%, transparent 100%);
+      animation: twinkle 4s ease-in-out infinite alternate;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    @keyframes twinkle {
+      0% { opacity: 0.6; }
+      100% { opacity: 1; }
+    }
+
+    .game-container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 24px;
+      max-width: 100vw;
+      z-index: 1;
+    }
+
+    .game-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .game-title {
+      font-family: 'Press Start 2P', cursive;
+      font-size: 24px;
+      color: #fff;
+      text-shadow:
+        0 0 8px rgba(139, 92, 246, 0.9),
+        0 0 20px rgba(139, 92, 246, 0.5),
+        0 0 40px rgba(99, 102, 241, 0.3),
+        0 2px 0 rgba(0,0,0,0.3);
+      letter-spacing: 3px;
+      text-align: center;
+      animation: titlePulse 3s ease-in-out infinite;
+    }
+
+    @keyframes titlePulse {
+      0%, 100% { text-shadow: 0 0 8px rgba(139, 92, 246, 0.9), 0 0 20px rgba(139, 92, 246, 0.5), 0 0 40px rgba(99, 102, 241, 0.3); }
+      50% { text-shadow: 0 0 12px rgba(139, 92, 246, 1), 0 0 30px rgba(139, 92, 246, 0.7), 0 0 60px rgba(99, 102, 241, 0.4); }
+    }
+
+    .game-subtitle {
+      font-size: 10px;
+      color: rgba(180, 160, 255, 0.7);
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow:
+        0 0 0 2px rgba(139, 92, 246, 0.3),
+        0 0 20px rgba(99, 102, 241, 0.4),
+        0 0 40px rgba(99, 102, 241, 0.2),
+        0 8px 32px rgba(0, 0, 0, 0.5);
+      transition: box-shadow 0.3s ease;
+    }
+
+    .canvas-wrapper:hover {
+      box-shadow:
+        0 0 0 2px rgba(139, 92, 246, 0.5),
+        0 0 25px rgba(99, 102, 241, 0.5),
+        0 0 50px rgba(99, 102, 241, 0.3),
+        0 8px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    canvas {
+      display: block;
+      outline: none;
+      max-width: calc(100vw - 48px);
+      height: auto;
+      cursor: pointer;
+    }
+
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 10px 20px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      backdrop-filter: blur(4px);
+    }
+
+    .control-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.55);
+      letter-spacing: 0.5px;
+    }
+
+    .control-key {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 20px;
+      padding: 0 5px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 4px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 7px;
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    .control-sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .credits {
+      margin-top: 4px;
+      font-size: 9px;
+      color: rgba(255, 255, 255, 0.25);
+      letter-spacing: 1px;
+    }
+
+    /* Mobile tweaks */
+    @media (max-width: 520px) {
+      .game-container { padding: 12px; gap: 10px; }
+      .game-title { font-size: 16px; letter-spacing: 2px; }
+      .game-subtitle { font-size: 8px; }
+      .controls-bar { gap: 8px; padding: 8px 12px; }
+      .control-item { font-size: 8px; }
+      .control-key { font-size: 6px; min-width: 18px; height: 16px; }
+      .canvas-wrapper { border-radius: 8px; }
+    }
+
+    @media (max-height: 750px) {
+      .game-container { gap: 8px; padding: 8px; }
+      .game-header { gap: 2px; }
+      .game-subtitle { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <header class="game-header">
+      <h1 class="game-title">FLAPPY KIRO</h1>
+      <p class="game-subtitle">Ghost Adventure</p>
+    </header>
+
+    <div class="canvas-wrapper">
+      <canvas id="game" width="480" height="640"></canvas>
+    </div>
+
+    <nav class="controls-bar">
+      <div class="control-item">
+        <span class="control-key">SPACE</span>
+        <span>Jump</span>
+      </div>
+      <div class="control-sep"></div>
+      <div class="control-item">
+        <span class="control-key">ESC</span>
+        <span>Pause</span>
+      </div>
+      <div class="control-sep"></div>
+      <div class="control-item">
+        <span class="control-key">L</span>
+        <span>Laser</span>
+      </div>
+      <div class="control-sep"></div>
+      <div class="control-item">
+        <span class="control-key">TAP</span>
+        <span>Mobile</span>
+      </div>
+    </nav>
+
+    <p class="credits">Made with Kiro</p>
+  </div>
+
+  <script type="module" src="config.js"></script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
