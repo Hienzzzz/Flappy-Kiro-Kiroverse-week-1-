@@ -15,8 +15,9 @@ Flappy Kiro is a retro-style endless side-scrolling browser game inspired by Fla
 - **Game_Canvas**: The HTML5 Canvas element where all game graphics are rendered
 - **Ground_Bar**: The dark blue/grey horizontal bar rendered at the bottom of the Game_Canvas representing the ground
 - **Audio_Manager**: The component responsible for loading and playing sound effects (jump.wav, game_over.wav)
-- **Collision_Detector**: The component responsible for detecting overlap between Ghosty and obstacles or boundaries
+- **Collision_Detector**: The component responsible for detecting overlap between Ghosty's circular hitbox and rectangular obstacle boundaries
 - **High_Score_Store**: The browser localStorage mechanism used to persist the highest score achieved
+- **Object_Pool**: A pre-allocated collection of reusable game objects (Pipe_Pairs, Cloud_Obstacles, Particles) that avoids garbage collection overhead by recycling instances instead of allocating new ones
 - **Particle_Trail**: A visual effect consisting of small white dots that emit behind Ghosty and fade out over a short duration while the game is running
 - **Screen_Shake**: A brief visual effect where the Game_Canvas rendering is offset by small random pixel values for a limited number of frames to convey impact
 - **Main_Menu**: The initial game state displayed before the first game session, showing the game title, high score, and a prompt to start
@@ -72,12 +73,12 @@ Flappy Kiro is a retro-style endless side-scrolling browser game inspired by Fla
 
 #### Acceptance Criteria
 
-1. WHILE the game is running, THE Collision_Detector SHALL check for overlap between the axis-aligned bounding box of Ghosty and the bounding boxes of all visible Pipes each frame
-2. WHILE the game is running, THE Collision_Detector SHALL check for overlap between the axis-aligned bounding box of Ghosty and the bounding boxes of all visible Cloud_Obstacles each frame
-3. WHILE the game is running, THE Collision_Detector SHALL check for overlap between the axis-aligned bounding box of Ghosty and the top edge of the Ground_Bar each frame
-4. WHILE the game is running, THE Collision_Detector SHALL detect a boundary violation when any part of Ghosty's bounding box rises above the top edge of the Game_Canvas
+1. WHILE the game is running, THE Collision_Detector SHALL represent Ghosty as a circle with center at the sprite's center point and radius equal to half the smaller of the sprite's width or height, and SHALL check for overlap between this circle and the rectangular bounding boxes of all visible Pipes each frame
+2. WHILE the game is running, THE Collision_Detector SHALL check for overlap between Ghosty's circular hitbox and the rectangular bounding boxes of all visible Cloud_Obstacles each frame
+3. WHILE the game is running, THE Collision_Detector SHALL detect a ground collision when the bottom of Ghosty's circular hitbox (center.y + radius) reaches or exceeds the top edge of the Ground_Bar
+4. WHILE the game is running, THE Collision_Detector SHALL detect a ceiling violation when the top of Ghosty's circular hitbox (center.y - radius) is less than or equal to zero
 5. WHEN the Collision_Detector detects any overlap or boundary violation, THE Game_Engine SHALL transition to the game-over state within the same frame
-6. THE Collision_Detector SHALL use a bounding box for Ghosty that is no larger than the visible sprite dimensions of the ghosty.png asset
+6. THE Collision_Detector SHALL represent all Pipes and Cloud_Obstacles as axis-aligned rectangles defined by their x, y, width, and height properties
 7. WHEN a collision is detected, THE Game_Engine SHALL rotate the Ghosty sprite in a tumble animation over 500 milliseconds before displaying the game over screen
 8. WHEN the game transitions from the game-over state to the running state via restart, THE Game_Engine SHALL grant Ghosty 1 second of invincibility during which the Collision_Detector SHALL ignore all overlaps and boundary violations
 9. WHILE Ghosty is in the invincibility period, THE Game_Engine SHALL render Ghosty with a flashing visual effect by toggling Ghosty's visibility every 100 milliseconds
@@ -126,11 +127,13 @@ Flappy Kiro is a retro-style endless side-scrolling browser game inspired by Fla
 
 #### Acceptance Criteria
 
-1. THE Game_Engine SHALL use requestAnimationFrame to drive the game loop
+1. THE Game_Engine SHALL use requestAnimationFrame to drive the game loop, targeting a consistent 60 frames per second
 2. THE Game_Engine SHALL calculate delta time between frames and cap the delta time to a maximum of 50 milliseconds, using delta-time-based movement to ensure game object positions update proportionally to elapsed time regardless of frame rate
 3. THE Game_Engine SHALL execute the update-render cycle in this order each frame: process input, update physics, detect collisions, render frame
 4. WHEN the browser tab loses focus, THE Game_Engine SHALL pause the game loop and stop advancing game state
 5. WHEN the browser tab regains focus, THE Game_Engine SHALL resume the game loop with the delta time reset to zero for that frame to prevent accumulated time from causing objects to skip positions
+6. THE Game_Engine SHALL use object pooling for Pipe_Pairs, Cloud_Obstacles, and Particles to avoid garbage collection pauses by reusing objects from a pre-allocated pool instead of creating and discarding them each frame
+7. THE Renderer SHALL batch all draw calls of the same type together (all pipes in one pass, all clouds in one pass, all particles in one pass) to minimize canvas state changes and improve rendering throughput
 
 ### Requirement 9: Game State Management
 

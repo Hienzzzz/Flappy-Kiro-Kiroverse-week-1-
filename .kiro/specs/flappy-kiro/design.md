@@ -4,13 +4,14 @@
 
 Flappy Kiro is a browser-based endless side-scroller implemented as a single-page HTML5 Canvas game using vanilla JavaScript. The player controls a ghost character ("Ghosty") that must navigate through gaps between green pipes scrolling from right to left. The game uses a fixed-size canvas (480×640), a classic game loop driven by `requestAnimationFrame`, and persists high scores via `localStorage`.
 
-The architecture favors simplicity: a single HTML file loads one JavaScript module that contains the entire game. There are no build tools, bundlers, or frameworks — just static files served directly.
+The architecture favors simplicity: a single HTML file loads two JavaScript modules — a central configuration file (`config.js`) containing all tunable game parameters, and the main game logic (`game.js`). There are no build tools, bundlers, or frameworks — just static files served directly.
 
 ### Key Design Decisions
 
 | Decision | Rationale |
 |----------|-----------|
-| Single JS file | No build tools in project; keeps deployment as simple as opening index.html |
+| Central config.js module | All tunable constants in one file; easy to adjust gameplay without touching logic; imported by game.js |
+| Single JS file for logic | No build tools in project; keeps deployment as simple as opening index.html |
 | Module pattern with clear state objects | Testability and separation of concerns without framework overhead |
 | AABB collision detection | Simple, performant, and appropriate for rectangular obstacles |
 | Delta-time physics | Ensures consistent gameplay across varying frame rates |
@@ -20,6 +21,9 @@ The architecture favors simplicity: a single HTML file loads one JavaScript modu
 | Render interpolation (lerp) | Provides sub-frame visual smoothness without coupling render rate to physics tick rate |
 | Invincibility via timestamp comparison | Simple, frame-rate-independent; CollisionDetector checks one condition before expensive overlap tests |
 | Particle array with lifetime | Lightweight; no object pooling needed for the small number of trail particles |
+| Circular hitbox for Ghosty | Better fits the round ghost sprite shape; feels fairer than AABB which over-extends at corners |
+| Object pooling for obstacles and particles | Eliminates GC pauses from rapid object allocation/deallocation during gameplay |
+| Batched draw calls in Renderer | Reduces canvas state changes per frame; keeps render time under 16ms budget |
 
 ## Architecture
 
@@ -28,6 +32,7 @@ The game follows a straightforward game-loop architecture with clearly separated
 ```mermaid
 graph TD
     A[index.html] --> B[game.js]
+    O[config.js] --> B
     B --> C[Game Loop]
     C --> D[Input Handler]
     C --> E[Physics Engine]
@@ -61,6 +66,73 @@ The game operates in five discrete states:
 3. **Paused** — Game loop runs but skips update logic. Semi-transparent "Paused" overlay displayed. Enter/exit via Escape or P.
 4. **Dying** — A 500ms sub-state after collision. Ghosty rotates (tumble animation). No input accepted. Screen shake active.
 5. **GameOver** — Everything frozen, "Game Over" overlay with final score, high score, and optional "New High Score!" message. Input blocked for 500ms then awaiting restart.
+
+## Central Configuration (config.js)
+
+All tunable game parameters are exported from a single `config.js` module. Components import `CONFIG` and reference values by key rather than using inline magic numbers. This makes gameplay balancing trivial — change one file, all components pick up the new values.
+
+```javascript
+// config.js
+export const CONFIG = {
+  // Canvas
+  CANVAS_WIDTH: 480,
+  CANVAS_HEIGHT: 640,
+  GROUND_HEIGHT: 50,
+
+  // Physics
+  GRAVITY: 980,
+  JUMP_VELOCITY: -320,
+  TERMINAL_VELOCITY: 500,
+  MOMENTUM_FACTOR: 0.8,
+
+  // Obstacles
+  BASE_SPEED: 150,
+  MAX_SPEED: 250,
+  SPEED_INCREMENT: 0.05,
+  PIPES_PER_INCREMENT: 5,
+  GAP_SIZE: 140,
+  PIPE_WIDTH: 50,
+  SPAWN_INTERVAL_MIN: 200,
+  SPAWN_INTERVAL_MAX: 300,
+  CLOUD_CHANCE: 0.3,
+  CLOUD_SPEED_MIN: 0.6,
+  CLOUD_SPEED_MAX: 1.4,
+  CLOUD_ALPHA_MIN: 0.4,
+  CLOUD_ALPHA_MAX: 0.7,
+
+  // Collision & Invincibility
+  INVINCIBILITY_DURATION: 1000,
+  INVINCIBILITY_FLASH_INTERVAL: 100,
+  TUMBLE_DURATION: 500,
+
+  // Timing
+  GAME_OVER_COOLDOWN: 500,
+  DELTA_TIME_CAP: 50,
+
+  // Screen Shake
+  SHAKE_FRAMES_MIN: 5,
+  SHAKE_FRAMES_MAX: 10,
+  SHAKE_OFFSET_MAX: 3,
+
+  // Particles
+  PARTICLE_LIFETIME: 300,
+  PARTICLE_MAX_COUNT: 50,
+
+  // Score Popup
+  POPUP_LIFETIME: 500,
+  POPUP_VELOCITY_Y: -60,
+
+  // Audio
+  MUSIC_ENABLED_DEFAULT: false,
+
+  // Object Pools
+  PIPE_POOL_SIZE: 10,
+  CLOUD_POOL_SIZE: 5,
+  PARTICLE_POOL_SIZE: 50,
+};
+```
+
+All components reference `CONFIG.*` instead of embedding numeric literals. For example, `PhysicsEngine.applyGravity()` uses `CONFIG.GRAVITY` and `CONFIG.TERMINAL_VELOCITY` rather than hard-coded values.
 
 ## Components and Interfaces
 
@@ -97,17 +169,15 @@ const InputHandler = {
 
 ### 3. PhysicsEngine
 
-Manages Ghosty's vertical position and velocity using delta-time-based calculations. Supports momentum conservation and stores previous position for render interpolation.
+Manages Ghosty's vertical position and velocity using delta-time-based calculations. Supports momentum conservation and stores previous position for render interpolation. All constants sourced from `CONFIG`.
 
 ```javascript
 const PhysicsEngine = {
-  GRAVITY: 980,          // pixels/sec² (downward acceleration)
-  JUMP_VELOCITY: -320,   // pixels/sec (upward impulse, negative = up)
-  TERMINAL_VELOCITY: 500,// pixels/sec (max downward speed)
-  MOMENTUM_FACTOR: 0.8,  // Impulse multiplier when velocity is already negative
+  // All numeric values read from CONFIG.GRAVITY, CONFIG.JUMP_VELOCITY,
+  // CONFIG.TERMINAL_VELOCITY, CONFIG.MOMENTUM_FACTOR
 
-  applyGravity(ghosty, dt),  // Store prevY, update velocity and position
-  applyJump(ghosty),         // If velocity < 0: set to JUMP_VELOCITY * 0.8; else: set to JUMP_VELOCITY
+  applyGravity(ghosty, dt),  // Store prevY, velocity += CONFIG.GRAVITY * dt capped at CONFIG.TERMINAL_VELOCITY
+  applyJump(ghosty),         // If velocity < 0: set to CONFIG.JUMP_VELOCITY * CONFIG.MOMENTUM_FACTOR; else: set to CONFIG.JUMP_VELOCITY
   reset(ghosty),             // Return ghosty to starting position with zero velocity
   lerp(prevY, currentY, alpha),  // Linear interpolation for render smoothing
 };
@@ -115,45 +185,41 @@ const PhysicsEngine = {
 
 ### 4. ObstacleGenerator
 
-Creates and manages Pipe_Pairs and Cloud_Obstacles. Supports progressive difficulty via speed scaling.
+Creates and manages Pipe_Pairs and Cloud_Obstacles. Supports progressive difficulty via speed scaling. All constants sourced from `CONFIG`.
 
 ```javascript
 const ObstacleGenerator = {
-  BASE_SPEED: 150,           // pixels/sec (within 120-180 range)
-  MAX_SPEED: 250,            // pixels/sec (progressive difficulty cap)
-  SPEED_INCREMENT: 0.05,     // 5% of BASE_SPEED per threshold
-  PIPES_PER_INCREMENT: 5,    // Pipes passed before speed increases
-  GAP_SIZE: 140,             // pixels (within 120-160 range)
-  SPAWN_INTERVAL_MIN: 200,   // pixels between pipe pairs
-  SPAWN_INTERVAL_MAX: 300,   // pixels between pipe pairs
-  CLOUD_CHANCE: 0.3,         // 30% chance of cloud in gap
-  CLOUD_SPEED_MIN: 0.6,     // Minimum cloud speed multiplier
-  CLOUD_SPEED_MAX: 1.4,     // Maximum cloud speed multiplier
-  CLOUD_ALPHA_MIN: 0.4,     // Minimum cloud render opacity
-  CLOUD_ALPHA_MAX: 0.7,     // Maximum cloud render opacity
+  // All numeric values read from CONFIG.BASE_SPEED, CONFIG.MAX_SPEED,
+  // CONFIG.SPEED_INCREMENT, CONFIG.PIPES_PER_INCREMENT, CONFIG.GAP_SIZE,
+  // CONFIG.SPAWN_INTERVAL_MIN/MAX, CONFIG.CLOUD_CHANCE,
+  // CONFIG.CLOUD_SPEED_MIN/MAX, CONFIG.CLOUD_ALPHA_MIN/MAX
 
   update(dt, gameState),     // Move pipes at currentSpeed; clouds at individual speeds; spawn/despawn
-  reset(),                   // Clear all obstacles, reset speed to BASE_SPEED
+  reset(),                   // Clear all obstacles, reset speed to CONFIG.BASE_SPEED
   getPipes(),                // Returns array of active Pipe_Pair objects
   getClouds(),               // Returns array of active Cloud_Obstacle objects
   getCurrentSpeed(),         // Returns current scroll speed
-  onPipePassed(gameState),   // Increment counter; if divisible by 5, increase speed
-  _spawnCloud(pipePair),     // Create cloud with random speed and alpha
+  onPipePassed(gameState),   // Increment counter; if divisible by CONFIG.PIPES_PER_INCREMENT, increase speed
+  _spawnCloud(pipePair),     // Create cloud with random speed and alpha within CONFIG bounds
 };
 ```
 
 ### 5. CollisionDetector
 
-Performs AABB overlap checks each frame. Respects invincibility window.
+Performs circle-vs-rectangle collision for Ghosty against pipes/clouds, and boundary checks for ground/ceiling. Respects invincibility window. Ghosty is represented as a circle (center + radius); all obstacles remain axis-aligned rectangles.
 
 ```javascript
 const CollisionDetector = {
-  checkCollision(ghostyBox, pipes, clouds, canvasBounds, groundY, invincibleUntil, currentTime),
+  checkCollision(ghostyCircle, pipes, clouds, canvasHeight, groundY, invincibleUntil, currentTime),
+  // ghostyCircle: { cx, cy, radius }
   // Returns: { collided: boolean, reason: 'pipe' | 'cloud' | 'ground' | 'ceiling' | null }
   // If currentTime < invincibleUntil, always returns { collided: false, reason: null }
 
-  getAABB(entity),       // Returns: { x, y, width, height }
-  overlaps(boxA, boxB),  // Returns: boolean
+  getCircle(ghosty),     // Returns: { cx, cy, radius } — radius = min(width, height) / 2
+  getRect(entity),       // Returns: { x, y, width, height } for pipes/clouds
+
+  circleRectOverlap(circle, rect),  // Returns: boolean — true if circle overlaps rectangle
+  // Algorithm: find closest point on rect to circle center, check distance <= radius
 };
 ```
 
@@ -191,11 +257,11 @@ const AudioManager = {
 
 ### 8. Renderer
 
-Draws all visual elements to the canvas in the correct z-order. Handles screen shake offset, invincibility flashing, and tumble rotation.
+Draws all visual elements to the canvas in the correct z-order. Handles screen shake offset, invincibility flashing, and tumble rotation. Uses batched draw calls — all entities of the same type are drawn in a single pass to minimize canvas state changes (save/restore, globalAlpha toggles).
 
 ```javascript
 const Renderer = {
-  // Render order: background → pipes → clouds → particles → ground → ghosty → popups → score → overlays
+  // Render order: background → pipes (batched) → clouds (batched) → particles (batched) → ground → ghosty → popups (batched) → score → overlays
   drawBackground(ctx, canvas),
   drawPipes(ctx, pipes),
   drawClouds(ctx, clouds),            // Uses ctx.globalAlpha per cloud; restores to 1.0
@@ -213,16 +279,16 @@ const Renderer = {
 
 ### 9. ScreenShake
 
-Manages screen shake effect triggered on collision.
+Manages screen shake effect triggered on collision. Constants sourced from `CONFIG`.
 
 ```javascript
 const ScreenShake = {
-  framesRemaining: 0,    // Frames left in current shake (5-10)
-  offsetX: 0,            // Current x offset in [-3, +3]
-  offsetY: 0,            // Current y offset in [-3, +3]
+  framesRemaining: 0,
+  offsetX: 0,
+  offsetY: 0,
 
-  trigger(frames),       // Start shake with given frame count (5-10)
-  update(),              // Decrement framesRemaining, generate new random offsets
+  trigger(frames),       // Start shake with frame count in [CONFIG.SHAKE_FRAMES_MIN, CONFIG.SHAKE_FRAMES_MAX]
+  update(),              // Decrement framesRemaining, generate offsets in [-CONFIG.SHAKE_OFFSET_MAX, +CONFIG.SHAKE_OFFSET_MAX]
   getOffset(),           // Returns { x: offsetX, y: offsetY }
   isActive(),            // Returns framesRemaining > 0
 };
@@ -230,32 +296,52 @@ const ScreenShake = {
 
 ### 10. ParticleEmitter
 
-Manages particle trail behind Ghosty during running state.
+Manages particle trail behind Ghosty during running state. Constants sourced from `CONFIG`.
 
 ```javascript
 const ParticleEmitter = {
   particles: [],
 
   emit(ghosty),          // Spawn new particle at Ghosty's trailing edge
-  update(dt),            // Update particles: decrease lifetime, reduce alpha; remove expired (>300ms)
+  update(dt),            // Update particles: decrease lifetime, reduce alpha; remove expired (>CONFIG.PARTICLE_LIFETIME)
   getParticles(),        // Returns active particles array
   reset(),               // Clear all particles
+  // Cap max active particles at CONFIG.PARTICLE_MAX_COUNT
 };
 ```
 
 ### 11. ScorePopup Manager
 
-Manages floating "+1" score popups.
+Manages floating "+1" score popups. Constants sourced from `CONFIG`.
 
 ```javascript
 const ScorePopupManager = {
   popups: [],
 
   spawn(x, y),          // Create new popup at pipe position
-  update(dt),           // Move up, fade out; remove expired (>500ms)
+  update(dt),           // Move up at CONFIG.POPUP_VELOCITY_Y, fade out; remove after CONFIG.POPUP_LIFETIME
   getPopups(),          // Returns active popups array
   reset(),              // Clear all popups
 };
+```
+
+### 12. ObjectPool
+
+Generic object pool for reusing game objects and avoiding garbage collection pauses. Used for Pipe_Pairs, Cloud_Obstacles, and Particles.
+
+```javascript
+const ObjectPool = {
+  create(factory, initialSize),  // Pre-allocate initialSize objects using factory()
+  acquire(),                     // Get an object from the pool (or create new if empty)
+  release(obj),                  // Return object to pool for reuse
+  releaseAll(activeList),        // Return all objects from a list to the pool
+  getPoolSize(),                 // Returns number of available objects in pool
+};
+
+// Usage:
+// const pipePool = ObjectPool.create(() => ({ x:0, gapY:0, gapHeight:0, width:0, scored:false, hasCloud:false, active:false }), 10);
+// const pipe = pipePool.acquire(); // reuse from pool
+// pipePool.release(pipe);          // return when off-screen
 ```
 
 ## Data Models
@@ -269,6 +355,7 @@ const ScorePopupManager = {
   prevY: number,      // Previous frame Y position (for render interpolation)
   width: number,      // Sprite width (from ghosty.png natural dimensions)
   height: number,     // Sprite height (from ghosty.png natural dimensions)
+  radius: number,     // Collision circle radius = min(width, height) / 2
   velocity: number,   // Current vertical velocity in pixels/sec (negative = up)
   rotation: number,   // Current rotation angle in radians (used during tumble)
   invincibleUntil: number | null,  // Timestamp until which collisions are ignored
@@ -361,12 +448,14 @@ const ScorePopupManager = {
 
 ### Canvas Constants
 
+Derived from `CONFIG` at initialization:
+
 ```javascript
 {
-  WIDTH: 480,
-  HEIGHT: 640,
-  GROUND_HEIGHT: 50,       // Between 40-60px as required
-  PLAYABLE_HEIGHT: 590,    // HEIGHT - GROUND_HEIGHT
+  WIDTH: CONFIG.CANVAS_WIDTH,           // 480
+  HEIGHT: CONFIG.CANVAS_HEIGHT,         // 640
+  GROUND_HEIGHT: CONFIG.GROUND_HEIGHT,  // 50
+  PLAYABLE_HEIGHT: CONFIG.CANVAS_HEIGHT - CONFIG.GROUND_HEIGHT,  // 590
 }
 ```
 
@@ -414,15 +503,15 @@ const ScorePopupManager = {
 
 **Validates: Requirements 3.6**
 
-### Property 8: AABB overlap detection correctness
+### Property 8: Circle-rectangle overlap detection correctness
 
-*For any* two axis-aligned bounding boxes A and B, `overlaps` SHALL return true if and only if A's x-range intersects B's x-range AND A's y-range intersects B's y-range.
+*For any* circle (cx, cy, radius) and rectangle (x, y, width, height), `circleRectOverlap` SHALL return true if and only if the distance from the circle's center to the closest point on the rectangle is less than or equal to the radius.
 
 **Validates: Requirements 4.1, 4.2**
 
 ### Property 9: Boundary collision detection correctness
 
-*For any* Ghosty position, boundary collision SHALL be detected if and only if ghosty.y < 0 (ceiling) OR ghosty.y + height ≥ groundY (ground).
+*For any* Ghosty position with center cy and radius r, ground collision SHALL be detected if and only if cy + r ≥ groundY, and ceiling collision SHALL be detected if and only if cy - r ≤ 0.
 
 **Validates: Requirements 4.3, 4.4**
 
@@ -491,6 +580,18 @@ const ScorePopupManager = {
 *For any* Particle with elapsed lifetime > 300ms, it SHALL be removed from the active collection on the next update. No active particle SHALL have lifetime > 300ms after an update.
 
 **Validates: Requirements 10.5**
+
+### Property 21: Circle-rectangle overlap algorithm
+
+*For any* circle with center (cx, cy) and radius r, and rectangle with bounds (rx, ry, rw, rh), the closest point on the rectangle to the circle center is (clamp(cx, rx, rx+rw), clamp(cy, ry, ry+rh)). Overlap exists if and only if the squared distance from (cx, cy) to this closest point is ≤ r².
+
+**Validates: Requirements 4.1, 4.2**
+
+### Property 22: Object pool conservation
+
+*For any* sequence of acquire and release operations, the total number of objects (active + pooled) SHALL remain constant (no objects are created after initial allocation unless the pool is exhausted, in which case pool grows by one).
+
+**Validates: Requirements 8.6**
 
 ## Error Handling
 
@@ -568,8 +669,8 @@ const ScorePopupManager = {
 | 5 | Gaps within bounds | `fc.float({min: 0, max: 1})` for random seed |
 | 6 | Off-screen pipes removed | `fc.float({max: -1})` for pipe x |
 | 7 | Cloud within gap | Generated pipe pairs with clouds |
-| 8 | AABB overlap | Two `fc.record({x, y, width, height})` |
-| 9 | Boundary collision | `fc.float()` for ghosty.y |
+| 8 | Circle-rect overlap | `fc.record({cx, cy, radius})`, `fc.record({x, y, width, height})` |
+| 9 | Boundary collision | `fc.float()` for ghosty.cy, `fc.float({min: 1})` for radius |
 | 10 | Score increments once | `fc.boolean()` for scored, `fc.float()` for positions |
 | 11 | Score display format | `fc.nat()` for score and highScore |
 | 12 | High score update | `fc.nat()` for both values |
@@ -581,6 +682,8 @@ const ScorePopupManager = {
 | 18 | Invincibility duration | `fc.float()` for timestamps; overlapping boxes |
 | 19 | Screen shake bounds | `fc.nat({max: 20})` for framesRemaining |
 | 20 | Particle lifetime removal | `fc.float({min: 0, max: 600})` for lifetime |
+| 21 | Circle-rect overlap algorithm | `fc.record({cx, cy, radius})`, `fc.record({x, y, width, height})` |
+| 22 | Object pool conservation | `fc.array(fc.oneof(fc.constant('acquire'), fc.constant('release')))` for operation sequence |
 
 ### Integration Tests
 
